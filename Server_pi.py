@@ -47,6 +47,13 @@ class BTServer:
 
             project = reapy.Project()
             self.track = project.tracks[0]
+
+            # Set up the bands
+            eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, 0, 0, 80, False)
+            eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, 1, 0, 240, False)
+            eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, 2, 0, 750, False)
+            eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, 3, 0, 2200, False)
+            eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, 4, 0, 6600, False)
         except Exception as e:
             print(f"ERROR:\n{e}\n")
             self.shutdown()
@@ -62,11 +69,13 @@ class BTServer:
             print(f"Recieved MSG:\n{msg}")
 
             band = int(msg.split(",")[0])
-            raw_gain= float(msg.split(",")[1])
-            gain = ((raw_gain / 100) * 24) - 12
-
-            eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, band, 1, gain, False)
-            volume_result = RPR.SetMediaTrackInfo_Value(self.track.id, "D_VOL",gain)
+            raw_gain = max(0.0, min(100.0, float(msg.split(",")[1])))
+            gain_db = (raw_gain / 100.0) * 24.0 - 12.0
+            gain_lin = 10 ** (gain_db / 20.0)   # ~0.25 at -12 dB, 1.0 at 0 dB, ~4.0 at +12 dB
+            if band < 5:
+                eq_result = RPR.TrackFX_SetEQParam(self.track.id, 0, 2, band, 1, gain_lin, False)
+            elif band == 5:
+                volume_result = RPR.SetMediaTrackInfo_Value(self.track.id, "D_VOL",gain_lin)
 
             fb = "ACK"
             self.conn.write(fb.encode("ascii"))
